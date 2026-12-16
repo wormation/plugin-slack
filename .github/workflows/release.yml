@@ -1,0 +1,9 @@
+name: Release Wormation plugin
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    uses: wormation/plugin-release-action/.github/workflows/release.yml@c9bbf7ccee915704e2f0767dfba102d304c473ff # v1.4.0
