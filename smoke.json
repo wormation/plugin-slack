@@ -1,0 +1,58 @@
+{
+  "format": 1,
+  "variables": {},
+  "flows": [
+    {
+      "key": "ee843edf-373a-410d-911a-ae85b90bb6d7",
+      "name": "Slack · list channels",
+      "credentials": [
+        {
+          "type": "httpBearer",
+          "name": "Slack smoke account"
+        }
+      ],
+      "settings": {
+        "tags": [
+          "node-smoke-test"
+        ]
+      },
+      "definition": {
+        "edges": [
+          {
+            "from": "start",
+            "to": "read"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "start",
+            "type": "trigger.start",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "config": {}
+          },
+          {
+            "id": "read",
+            "type": "tenantpkg.slack.slack.messages@0.1.0:b600371825421a3ce7c0676eb479a09fa0db05fafbba600269b54f2ac810f6ee",
+            "position": {
+              "x": 270,
+              "y": 0
+            },
+            "config": {
+              "operation": "channels",
+              "credential": "rustmation:credential:0",
+              "query": [
+                {
+                  "name": "limit",
+                  "value": "1"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
