@@ -1,0 +1,4 @@
+/target/
+/*.wasm
+/*.wormation-plugin
+__pycache__/
