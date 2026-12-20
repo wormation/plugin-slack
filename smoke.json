@@ -39,7 +39,7 @@
           },
           {
             "id": "read",
-            "type": "tenantpkg.slack.slack.messages@0.2.0:70784734245b4a7e40b874c2f4ef56ede77b76f1b561ba0b80aee988d36ba4fe",
+            "type": "tenantpkg.slack.slack.messages@0.2.0:c95c45e991b586b4b59a89694abd6c570f16f762d718bc38f2e6a4ccf5cd9a35",
             "position": {
               "x": 270,
               "y": 0
