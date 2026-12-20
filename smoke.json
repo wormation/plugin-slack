@@ -21,6 +21,10 @@
           {
             "from": "start",
             "to": "read"
+          },
+          {
+            "from": "read",
+            "to": "out"
           }
         ],
         "nodes": [
@@ -35,7 +39,7 @@
           },
           {
             "id": "read",
-            "type": "tenantpkg.slack.slack.messages@0.1.0:b600371825421a3ce7c0676eb479a09fa0db05fafbba600269b54f2ac810f6ee",
+            "type": "tenantpkg.slack.slack.messages@0.2.0:52cea7c878a4d1c3d0db42eded45d104b21a2c8ee1cadc653847f62b7e852525",
             "position": {
               "x": 270,
               "y": 0
@@ -47,6 +51,31 @@
                 {
                   "name": "limit",
                   "value": "1"
+                }
+              ]
+            }
+          },
+          {
+            "id": "out",
+            "type": "core.set",
+            "position": {
+              "x": 540,
+              "y": 0
+            },
+            "config": {
+              "keepOnlySet": true,
+              "assignments": [
+                {
+                  "name": "ok",
+                  "value": "{{ $json.ok }}"
+                },
+                {
+                  "name": "channels",
+                  "value": "{{ $json.channels }}"
+                },
+                {
+                  "name": "cursor",
+                  "value": "{{ $json.ok ? $json.response_metadata.next_cursor : \"\" }}"
                 }
               ]
             }

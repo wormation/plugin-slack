@@ -1,5 +1,5 @@
 id = "slack"
-version = "0.1.0"
+version = "0.2.0"
 kinds = ["slack.messages"]
 hosts = ["slack.com"]
 http_credential = true
@@ -7,5 +7,5 @@ icon = "brand:slack"
 protocol = "0.3.0"
 
 [execution."slack.messages"]
-automatic_retry = true
+automatic_retry = false
 requires = ["expressions", "batch", "http", "required-http-credential", "http-body-10m"]
