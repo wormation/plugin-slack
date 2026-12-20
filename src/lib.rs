@@ -62,7 +62,7 @@ impl api::exports::wormation::node::node::Guest for Slack {
         vec![Descriptor{kind:KIND.into(),display_name:"Slack".into(),category:"Integrations".into(),
             description:"Send a message or list channels in a Slack workspace.".into(),
             icon:"brand:slack".into(),inputs:vec!["main".into()],outputs:vec!["main".into()],
-            dynamic_outputs:false,automatic_retry:false,requires:vec![Capability::Batch,Capability::Http,Capability::Expressions],
+            dynamic_outputs:false,automatic_retry:true,requires:vec![Capability::Batch,Capability::Http,Capability::Expressions],
             config_schema:json!({"requiredHttpCredential":true,"httpBodyMiB":10,"fields":[
                 {"name":"operation","label":"Operation","type":"select","default":"send","options":[{"value":"send","label":"Send message"},{"value":"channels","label":"List channels"}],"runtimeExpression":false},
                 {"name":"baseUrl","label":"API base URL","type":"string","default":BASE,"runtimeExpression":false},
@@ -361,10 +361,10 @@ mod tests {
     }
 
     #[test]
-    fn static_output_flag_and_no_automatic_retry() {
+    fn static_output_flag_and_operator_retry_support() {
         use api::exports::wormation::node::node::Guest;
         let descriptor = Slack::descriptors().pop().unwrap();
-        assert!(!descriptor.automatic_retry);
+        assert!(descriptor.automatic_retry);
         let schema = wormation_plugin_sdk::forms::schema(
             serde_json::from_str(&descriptor.config_schema).unwrap(),
         )
@@ -493,6 +493,32 @@ mod tests {
                 .map(|i| (i, json!({"ok":true,"ts":i.to_string()})))
                 .collect::<Vec<_>>();
             assert_eq!(items(result), expected);
+        }
+    }
+
+    #[test]
+    fn default_send_attempts_failed_and_uncertain_posts_once() {
+        for lost in [false, true] {
+            let mut calls = vec![];
+            let result = execute_window(window(json!({}), 0, 2), |method, _, source| {
+                calls.push((method.to_owned(), source.index));
+                if lost {
+                    Err("lost acknowledgement".into())
+                } else {
+                    Ok(host::HttpResponse {
+                        status: 429,
+                        ..reply("{}")
+                    })
+                }
+            })
+            .unwrap();
+            assert_eq!(calls, [("POST".to_owned(), 0)]);
+            let NodeResult::Output(rows) = result else {
+                panic!("unexpected suspension")
+            };
+            assert!(
+                matches!(rows.as_slice(), [Outcome::Failure(error)] if error.origin.index == 0)
+            );
         }
     }
 

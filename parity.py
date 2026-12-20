@@ -93,18 +93,14 @@ def upgrade(call, old, kind, credential, calls):
     print("0.1.0 -> 0.2.0 draft review and rollback passed for channels and send", flush=True)
 
 
-def reject_retry(call, kind, credential):
-    flow = call("FlowService/CreateFlow", name="No Slack retries")["flow"]
+def retry_read(call, kind, credential):
+    """Prove an operator can still opt into retries on a read."""
+    flow = call("FlowService/CreateFlow", name="Retry Slack channel read")["flow"]
     start, = flow["nodes"]
-    step = dict(id="step", type=kind, configJson=json.dumps(dict(SEND, credential=credential)),
+    step = dict(id="step", type=kind, configJson=json.dumps(dict(LIST, credential=credential)),
                 settings=dict(retry=dict(maxAttempts=2, backoff="BACKOFF_FIXED", delayMs=100, maxDelayMs=100)))
     flow.update(nodes=[start, step], edges=[{"from": start["id"], "to": "step"}])
-    try:
-        call("RunService/StartRun", flowId=flow["id"], draft=flow, inputJson=json.dumps([ITEM]))
-    except RuntimeError as err:
-        assert "Retry on failure" in str(err), err
-    else:
-        raise AssertionError("retry-enabled send admitted")
+    assert draft_output(call, save_and_reopen(call, flow), [ITEM], "step") == [BODY]
 
 
 def check(api, args):
@@ -122,6 +118,8 @@ def check(api, args):
             return (403 if mode == "denied" else 429), {"error": TOKEN}
         if mode == "lost":
             return None, None
+        if mode == "retry-read" and len(calls) == 1:
+            return 429, {"error":"ratelimited"}
         if mode == "pages":
             return 200, BODY if len(calls) == 1 else EMPTY
         if mode == "channels-empty":
@@ -206,8 +204,6 @@ def check(api, args):
                       fields=dict(origin=ORIGIN, header="X-Api-Key",value=TOKEN))["credential"]["id"]
         print(kind, hashlib.sha256(args.bundle.read_bytes()).hexdigest(), flush=True)
         calls.clear()
-        reject_retry(call, kind, credential)
-        assert not calls
         if args.previous:
             upgrade(call, old, kind, credential, calls)
         imported = call("FlowService/GetFlow", id=flow_id)["flow"]
@@ -224,7 +220,12 @@ def check(api, args):
         imported["edges"].append({"from":"read", "to":"next"})
         assert draft_output(call, save_and_reopen(call, imported), [{}], "next") == [EMPTY]
         assert len(calls) == 2 and calls[1][:2] == ("GET", "/api/conversations.list?cursor=next")
-        print("Imported smoke, guarded retry and cursor draft passed", flush=True)
+        print("Imported smoke and cursor draft passed", flush=True)
+        mode = "retry-read"
+        calls.clear()
+        retry_read(call, kind, credential)
+        assert len(calls) == 2 and calls[0] == calls[1] and calls[0][0] == "GET"
+        print("Operator-enabled read retry: 2 GETs after an initial 429", flush=True)
         for mode, config, count, ok in [
             ("list",LIST,1,True), ("header",LIST,1,True),
             ("first",dict(operation="channels",body="{"),1,True),
@@ -246,6 +247,14 @@ def check(api, args):
                 assert TOKEN not in json.dumps(result)
                 assert len(calls)==count and result["status"]==("succeeded" if ok else "failed"), (
                     mode,node,len(calls),result.get("error"))
+                if mode in ("rate", "lost"):
+                    # api.run supplies no retry settings. Count the actual posts
+                    # after the run has finished, including a lost acknowledgement.
+                    post, = calls
+                    assert post[:2] == ("POST", "/api/chat.postMessage")
+                    assert json.loads(post[3]) == ITEM["data"]
+                    if mode == "rate":
+                        assert "429" in result["error"]
                 rows = json.loads(result.get("itemsJson") or "[]")
                 if node == NATIVE or settings.get("useRawData"):
                     for row in rows:
@@ -257,8 +266,6 @@ def check(api, args):
             expected = {"empty":{}, "echo":{"token":"[redacted]"}, "revoked":REVOKED,
                         "channels-empty":EMPTY}.get(mode, BODY if config.get("operation") == "channels" else RECEIPT)
             assert rows == ([expected]*count if ok else []), (mode,rows)
-            if mode == "rate":
-                assert "429" in result["error"]
             if mode=="send":
                 assert calls[0][:2] == ("POST","/api/chat.postMessage")
                 assert json.loads(calls[0][3])==ITEM["data"]
@@ -284,6 +291,7 @@ def check(api, args):
             result = api.run(call,kind,dict(SEND,credential=credential),batch,collect=collect)
             assert TOKEN not in json.dumps(result)
             assert len(calls) == (17 if collect else 16)
+            assert [json.loads(c[3]) for c in calls] == [i["data"] for i in batch[:len(calls)]]
             if collect:
                 failure, = result["failures"]
                 assert "429" in failure["error"] and batch[15] == failure["item"]

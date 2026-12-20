@@ -29,8 +29,12 @@ The default payload is `{}`. A successful post returns the Slack receipt.
 Check `{{ $json.ok }}` before using `{{ $json.ts }}`. HTTP 200 with
 `ok: false` is a normal output: use `{{ $json.ok ? $json.ts : $json.error }}`.
 HTTP failures including 429, malformed JSON and lost responses take the
-error path. A send may already have succeeded when its reply is lost. Check
-Slack before any manual retry, including earlier posts in a failed batch.
+error path. With default settings, the node sends one request per attempted
+item and does not retry these failures. **Retry on failure** is opt-in. You
+can enable it for channel reads. Leave it off for **Send message**: retrying
+the node can duplicate earlier posts in a failed batch. If a reply is lost
+or a worker stops during a send, the post may already exist. Check Slack
+before rerunning the node.
 
 ## Breaking changes and migration from 0.1.0
 
@@ -38,8 +42,8 @@ Slack before any manual retry, including earlier posts in a failed batch.
    grants and compatible workers available for pinned flows and queued runs.
    The native `integration.slack` replacement still targets 0.1.0.
 2. Review the upgrade in a draft. Confirm the same workspace, credential,
-   query and payload. Turn off **Retry on failure**: the worker rejects
-   automatic retries for both operations because they share a kind with Send.
+   query and payload. Existing retry settings still apply. Disable any
+   configured retries on writes before running the draft.
 3. Slack data is now returned directly. Change `{{ $json.body.ok }}` to
    `{{ $json.ok }}` and remove the same `body.` prefix from receipt, error
    and cursor mappings. To retain legacy mappings, enable **Raw data (full
